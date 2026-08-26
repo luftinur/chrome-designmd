@@ -14,6 +14,7 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'es2022',
     minify: false,
+    cssCodeSplit: false,
     rollupOptions: {
       input: {
         'content': resolve(import.meta.dirname, 'src/content/content.ts'),
@@ -21,8 +22,9 @@ export default defineConfig({
       },
       output: {
         entryFileNames: '[name].js',
-        chunkFileNames: 'assets/[name]-[hash].js',
-        assetFileNames: 'assets/[name].[ext]',
+        chunkFileNames: '[name]-[hash].js',
+        assetFileNames: '[name].[ext]',
+        manualChunks: undefined,
       },
     },
   },
