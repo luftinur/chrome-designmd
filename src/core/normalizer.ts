@@ -1,6 +1,7 @@
 import { ColorToken, TypographyToken, SpacingToken, RadiusToken, ShadowToken, DesignSystemModel, ConfidenceLevel } from './types';
 import { RawStyleObservations } from '../content/style-scanner';
 import { CSSVariableToken, ComponentPattern } from './types';
+import { buildHexToVarNames, deriveTokenName, getHexAlpha, hexToRgbStr, pickBestVarName } from './color-names';
 
 export function getConfidenceLevel(score: number): ConfidenceLevel {
   if (score >= 0.90) return 'High';
@@ -28,6 +29,7 @@ export function buildDesignSystemModel(
   // Process Colors
   const colors: ColorToken[] = [];
   let colorId = 1;
+  const hexVarMap = buildHexToVarNames(cssVariables);
   const sortedColors = Array.from(rawStyles.colors.entries())
     .sort((a, b) => b[1].occurrences - a[1].occurrences)
     .slice(0, 30);
@@ -35,8 +37,11 @@ export function buildDesignSystemModel(
   for (const [hex, data] of sortedColors) {
     const rolesList = Array.from(data.roles) as Array<'primary' | 'secondary' | 'text' | 'background' | 'border' | 'accent'>;
     const confidence = Math.min(0.98, 0.70 + (data.occurrences / 50) * 0.28);
+    const varNames = hexVarMap.get(hex);
+    const cssVarName = varNames?.length ? pickBestVarName(varNames) : undefined;
+    const id = colorId++;
     colors.push({
-      id: `color-${colorId++}`,
+      id: `color-${id}`,
       hex,
       rgb: hexToRgbStr(hex),
       alpha: getHexAlpha(hex),
@@ -44,8 +49,9 @@ export function buildDesignSystemModel(
       roles: rolesList,
       confidence: parseFloat(confidence.toFixed(2)),
       confidenceLevel: getConfidenceLevel(confidence),
-      source: 'computed',
-      suggestedName: suggestColorName(hex, rolesList, colorId - 1)
+      source: cssVarName ? 'explicit' : 'computed',
+      suggestedName: deriveTokenName({ hex, roles: rolesList, index: id, varNames }),
+      cssVariableName: cssVarName
     });
   }
 
@@ -170,34 +176,4 @@ export function buildDesignSystemModel(
       totalTokens
     }
   };
-}
-
-function hexToRgbStr(hex: string): string {
-  let clean = hex.replace('#', '');
-  if (clean.length === 3) {
-    clean = clean.split('').map(c => c + c).join('');
-  }
-  const r = parseInt(clean.substring(0, 2), 16) || 0;
-  const g = parseInt(clean.substring(2, 4), 16) || 0;
-  const b = parseInt(clean.substring(4, 6), 16) || 0;
-  return `rgb(${r}, ${g}, ${b})`;
-}
-
-function getHexAlpha(hex: string): number {
-  const clean = hex.replace('#', '');
-  if (clean.length === 8) {
-    const a = parseInt(clean.substring(6, 8), 16);
-    return parseFloat((a / 255).toFixed(2));
-  }
-  return 1;
-}
-
-function suggestColorName(hex: string, roles: string[], index: number): string {
-  if (hex === '#FFFFFF' || hex === '#FFF') return 'Background Pure White';
-  if (hex === '#000000' || hex === '#000') return 'Text Pure Black';
-  if (roles.includes('text') && index <= 3) return 'Text Primary';
-  if (roles.includes('primary')) return `Brand Action ${index}`;
-  if (roles.includes('background')) return `Surface Background ${index}`;
-  if (roles.includes('border')) return `Border Neutral ${index}`;
-  return `Color Token ${index}`;
 }

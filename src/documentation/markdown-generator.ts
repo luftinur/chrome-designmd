@@ -61,12 +61,13 @@ export function generateMarkdown(model: DesignSystemModel, aiEnhancement?: AIEnh
   if (colors.length === 0) {
     md += `*No color tokens detected.*\n\n`;
   } else {
-    md += `| Token Name | Hex Code | RGB Value | Semantic Roles | Usage Count | Confidence |\n`;
-    md += `| --- | --- | --- | --- | --- | --- |\n`;
+    md += `| Token Name | CSS Variable | Hex Code | RGB Value | Semantic Roles | Usage Count | Confidence |\n`;
+    md += `| --- | --- | --- | --- | --- | --- | --- |\n`;
     for (const c of colors) {
       const name = aiEnhancement?.suggestedTokenNames[c.id] || c.suggestedName || c.id;
       const rolesStr = c.roles.map(r => `\`${r}\``).join(', ');
-      md += `| \`${name}\` | \`${c.hex}\` | \`${c.rgb}\` | ${rolesStr} | ${c.occurrences} | **${c.confidenceLevel}** (${Math.round(c.confidence * 100)}%) |\n`;
+      const cssVar = c.cssVariableName ? `\`${c.cssVariableName}\`` : '—';
+      md += `| \`${name}\` | ${cssVar} | \`${c.hex}\` | \`${c.rgb}\` | ${rolesStr} | ${c.occurrences} | **${c.confidenceLevel}** (${Math.round(c.confidence * 100)}%) |\n`;
     }
     md += `\n`;
   }

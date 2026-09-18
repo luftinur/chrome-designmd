@@ -19,6 +19,7 @@ export interface ColorToken {
   confidenceLevel: ConfidenceLevel;
   source: TokenSource;
   suggestedName?: string;
+  cssVariableName?: string;
 }
 
 export interface TypographyToken {

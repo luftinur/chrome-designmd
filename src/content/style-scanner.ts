@@ -116,9 +116,9 @@ export function scanStyles(elements: ScannedElement[]): RawStyleObservations {
     const s = item.computedStyle;
 
     // Colors
-    addColor(s.color, item.tagName === 'a' || item.tagName === 'button' ? 'primary' : 'text');
-    addColor(s.backgroundColor, item.tagName === 'button' ? 'primary' : 'background');
-    addColor(s.borderColor, 'border');
+    addColor(s.color, inferColorRole(item, 'color'));
+    addColor(s.backgroundColor, inferColorRole(item, 'background'));
+    addColor(s.borderColor, inferColorRole(item, 'border'));
 
     // Typography (Only scan elements that carry text or are semantic text tags)
     if (item.hasText) {
@@ -197,4 +197,33 @@ export function scanStyles(elements: ScannedElement[]): RawStyleObservations {
   }
 
   return { colors, typography, spacing, radius, shadows };
+}
+
+const PRIMARY_CLASS_RE = /(primary|brand|cta|btn|button)/i;
+const ACCENT_CLASS_RE = /(badge|chip|tag|pill|status|alert|error|warning|success|info|notification|highlight|dot)/i;
+const SECONDARY_CLASS_RE = /(secondary|muted|subtle|disabled|placeholder|ghost|subdued)/i;
+
+function inferColorRole(item: ScannedElement, prop: 'color' | 'background' | 'border'): string {
+  const target = `${item.tagName} ${item.className} ${item.id}`;
+  const isAccent = ACCENT_CLASS_RE.test(target);
+  const isSecondary = SECONDARY_CLASS_RE.test(target);
+  const isPrimary = PRIMARY_CLASS_RE.test(target);
+
+  if (prop === 'color') {
+    if (isAccent) return 'accent';
+    if (isSecondary) return 'secondary';
+    if (isPrimary || item.tagName === 'a' || item.tagName === 'button') return 'primary';
+    return 'text';
+  }
+
+  if (prop === 'background') {
+    if (isAccent) return 'accent';
+    if (isSecondary) return 'secondary';
+    if (isPrimary || item.tagName === 'button') return 'primary';
+    return 'background';
+  }
+
+  if (isAccent) return 'accent';
+  if (isPrimary) return 'primary';
+  return 'border';
 }

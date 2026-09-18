@@ -25,7 +25,7 @@
 - 📝 **WYSIWYG Markdown Editor & Export**:
   - Mode Editor: **Edit**, **Preview**, dan **Split View**.
   - **1-Click Copy Markdown** ke clipboard.
-  - **1-Click Download `.md`** (`{domain}-design-system.md`).
+  - **1-Click Download `.md`**: Split ke dua file — **`{domain}-design.md`** (executive summary, typography, spacing, radius, shadows, CSS variables, components, export snippets) dan **`{domain}-color-token.md`** (Color Palette & Tokens).
   - Snippet Siap Pakai: **CSS Custom Properties (`:root`)** dan **Tailwind CSS Config (`tailwind.config.js`)**.
 
 ---

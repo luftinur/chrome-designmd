@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Copy, Download, Check, Eye, Edit3, Columns } from 'lucide-react';
-import { copyMarkdownToClipboard, downloadMarkdownFile } from '../documentation/serializer';
+import { copyMarkdownToClipboard, downloadSplitMarkdownFiles } from '../documentation/serializer';
 
 interface EditorProps {
   markdown: string;
@@ -21,7 +21,7 @@ export const Editor: React.FC<EditorProps> = ({ markdown, domain, onMarkdownChan
   };
 
   const handleDownload = () => {
-    downloadMarkdownFile(markdown, domain);
+    downloadSplitMarkdownFiles(markdown, domain);
   };
 
   return (

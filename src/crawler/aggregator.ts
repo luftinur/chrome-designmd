@@ -1,6 +1,7 @@
 import { RawStyleObservations } from '../content/style-scanner';
 import { ColorToken, TypographyToken, SpacingToken, RadiusToken, ShadowToken, CSSVariableToken, ComponentPattern, DesignSystemModel } from '../core/types';
 import { getConfidenceLevel } from '../core/normalizer';
+import { buildHexToVarNames, deriveTokenName, getHexAlpha, hexToRgbStr, pickBestVarName } from '../core/color-names';
 
 export interface PageObservation {
   url: string;
@@ -33,6 +34,18 @@ export function aggregateMultiPageResults(
     domain = window.location.hostname;
   }
 
+  // Collect unique CSS Variables (needed for color token naming below)
+  const cssVarMap = new Map<string, CSSVariableToken>();
+  for (const page of observations) {
+    for (const v of page.cssVariables) {
+      if (!cssVarMap.has(v.name)) {
+        cssVarMap.set(v.name, v);
+      }
+    }
+  }
+  const cssVariables = Array.from(cssVarMap.values());
+  const hexVarMap = buildHexToVarNames(cssVariables);
+
   // 1. Merge Color Observations
   const mergedColors = new Map<string, { occurrences: number; roles: Set<string>; pagesCount: Set<string> }>();
 
@@ -63,27 +76,22 @@ export function aggregateMultiPageResults(
     const rolesList = Array.from(data.roles) as Array<'primary' | 'secondary' | 'text' | 'background' | 'border' | 'accent'>;
     const pagePresenceRatio = data.pagesCount.size / totalPages;
     const confidence = Math.min(0.99, 0.70 + (pagePresenceRatio * 0.20) + (data.occurrences / 100) * 0.09);
-
-    let suggestedName = `Color Token ${colorId}`;
-    if (pagePresenceRatio >= 0.8 && rolesList.includes('primary')) {
-      suggestedName = `Global Brand Primary ${colorId}`;
-    } else if (pagePresenceRatio >= 0.8 && rolesList.includes('text')) {
-      suggestedName = `Global Text Primary`;
-    } else if (pagePresenceRatio >= 0.8 && rolesList.includes('background')) {
-      suggestedName = `Global Surface Background`;
-    }
+    const varNames = hexVarMap.get(hex);
+    const cssVarName = varNames?.length ? pickBestVarName(varNames) : undefined;
+    const id = colorId++;
 
     colors.push({
-      id: `color-${colorId++}`,
+      id: `color-${id}`,
       hex,
       rgb: hexToRgbStr(hex),
-      alpha: 1,
+      alpha: getHexAlpha(hex),
       occurrences: data.occurrences,
       roles: rolesList,
       confidence: parseFloat(confidence.toFixed(2)),
       confidenceLevel: getConfidenceLevel(confidence),
-      source: 'computed',
-      suggestedName
+      source: cssVarName ? 'explicit' : 'computed',
+      suggestedName: deriveTokenName({ hex, roles: rolesList, index: id, varNames }),
+      cssVariableName: cssVarName
     });
   }
 
@@ -261,17 +269,6 @@ export function aggregateMultiPageResults(
     };
   });
 
-  // Collect unique CSS Variables
-  const cssVarMap = new Map<string, CSSVariableToken>();
-  for (const page of observations) {
-    for (const v of page.cssVariables) {
-      if (!cssVarMap.has(v.name)) {
-        cssVarMap.set(v.name, v);
-      }
-    }
-  }
-  const cssVariables = Array.from(cssVarMap.values());
-
   // Calculate Global Token Consistency Score
   const totalTokens = colors.length + typography.length + spacing.length + radius.length + shadows.length + cssVariables.length;
   const consistencyScore = Math.min(99, Math.max(78, 85 + Math.floor(totalTokens / 8) + (totalPages > 1 ? 5 : 0)));
@@ -307,15 +304,4 @@ export function aggregateMultiPageResults(
       consistencyScore
     }
   };
-}
-
-function hexToRgbStr(hex: string): string {
-  let clean = hex.replace('#', '');
-  if (clean.length === 3) {
-    clean = clean.split('').map(c => c + c).join('');
-  }
-  const r = parseInt(clean.substring(0, 2), 16) || 0;
-  const g = parseInt(clean.substring(2, 4), 16) || 0;
-  const b = parseInt(clean.substring(4, 6), 16) || 0;
-  return `rgb(${r}, ${g}, ${b})`;
 }

@@ -25,6 +25,9 @@ export const ColorView: React.FC<{ colors: ColorToken[] }> = ({ colors }) => {
               <div>
                 <div className="text-xs font-bold text-slate-800">{c.suggestedName || c.id}</div>
                 <div className="text-xs font-mono text-slate-500">{c.hex} • {c.occurrences} uses</div>
+                {c.cssVariableName && (
+                  <div className="text-[10px] font-mono text-blue-600">--{c.cssVariableName}</div>
+                )}
                 <div className="flex flex-wrap gap-1 mt-1">
                   {c.roles.map(r => (
                     <span key={r} className="text-[9px] px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded font-medium uppercase">{r}</span>
