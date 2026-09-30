@@ -2,25 +2,330 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Scoped Animations and Shadow DOM Resizer Styles */
+/* ============================================================================
+   DESIGN TOKEN SYSTEM
+   3 layers:
+     1. Primitive  --ds-<family>-<step>   raw literal values, never used directly in UI
+     2. Semantic   --ds-<category>-<role>  aliases, the only layer components consume
+     3. Dark theme --host([data-ds-theme="dark"]) flips semantic aliases only
+   NOTE: inside a shadow root `:root` matches nothing. Always scope with `:host`.
+   ========================================================================== */
+
+:root,
 :host {
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* ---- Primitive: Brand (blue) ---- */
+  --ds-brand-50: #f0f7ff;
+  --ds-brand-100: #e0effe;
+  --ds-brand-200: #bfdbfe;
+  --ds-brand-300: #93c5fd;
+  --ds-brand-400: #60a5fa;
+  --ds-brand-500: #3b82f6;
+  --ds-brand-600: #2563eb;
+  --ds-brand-700: #1d4ed8;
+  --ds-brand-800: #1e40af;
+  --ds-brand-900: #1e3a8a;
+  --ds-brand-950: #172554;
+
+  /* ---- Primitive: Neutral (slate) ---- */
+  --ds-neutral-0: #ffffff;
+  --ds-neutral-50: #f8fafc;
+  --ds-neutral-100: #f1f5f9;
+  --ds-neutral-200: #e2e8f0;
+  --ds-neutral-300: #cbd5e1;
+  --ds-neutral-400: #94a3b8;
+  --ds-neutral-500: #64748b;
+  --ds-neutral-600: #475569;
+  --ds-neutral-700: #334155;
+  --ds-neutral-800: #1e293b;
+  --ds-neutral-900: #0f172a;
+  --ds-neutral-950: #020617;
+
+  /* ---- Primitive: Success (emerald) ---- */
+  --ds-success-50: #ecfdf5;
+  --ds-success-100: #d1fae5;
+  --ds-success-200: #a7f3d0;
+  --ds-success-400: #34d399;
+  --ds-success-500: #10b981;
+  --ds-success-600: #059669;
+  --ds-success-700: #047857;
+  --ds-success-800: #065f46;
+  --ds-success-900: #064e3b;
+
+  /* ---- Primitive: Danger (red) ---- */
+  --ds-danger-50: #fef2f2;
+  --ds-danger-100: #fee2e2;
+  --ds-danger-200: #fecaca;
+  --ds-danger-400: #f87171;
+  --ds-danger-500: #ef4444;
+  --ds-danger-600: #dc2626;
+  --ds-danger-700: #b91c1c;
+  --ds-danger-800: #991b1b;
+  --ds-danger-900: #7f1d1d;
+
+  /* ---- Primitive: Warning (amber) ---- */
+  --ds-warning-50: #fffbeb;
+  --ds-warning-100: #fef3c7;
+  --ds-warning-200: #fde68a;
+  --ds-warning-400: #fbbf24;
+  --ds-warning-500: #f59e0b;
+  --ds-warning-600: #d97706;
+  --ds-warning-700: #b45309;
+  --ds-warning-800: #92400e;
+  --ds-warning-900: #78350f;
+
+  /* ---- Primitive: Info (cyan) ---- */
+  --ds-info-50: #ecfeff;
+  --ds-info-100: #cffafe;
+  --ds-info-200: #a5f3fc;
+  --ds-info-400: #22d3ee;
+  --ds-info-500: #06b6d4;
+  --ds-info-600: #0891b2;
+  --ds-info-700: #0e7490;
+  --ds-info-800: #155e75;
+  --ds-info-900: #164e63;
+
+  /* ---- Radius (values match Tailwind defaults so nothing shifts visually) ---- */
+  --ds-radius-none: 0px;
+  --ds-radius-sm: 0.125rem;
+  --ds-radius-md: 0.375rem;
+  --ds-radius-lg: 0.5rem;
+  --ds-radius-xl: 0.75rem;
+  --ds-radius-2xl: 1rem;
+  --ds-radius-3xl: 1.5rem;
+  --ds-radius-full: 9999px;
+
+  /* ---- Spacing ---- */
+  --ds-space-0: 0px;
+  --ds-space-1: 0.25rem;
+  --ds-space-2: 0.5rem;
+  --ds-space-3: 0.75rem;
+  --ds-space-4: 1rem;
+  --ds-space-5: 1.25rem;
+  --ds-space-6: 1.5rem;
+  --ds-space-8: 2rem;
+
+  /* ---- Typography ---- */
+  --ds-font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ds-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  --ds-text-2xs: 0.625rem;
+  --ds-text-xs: 0.75rem;
+  --ds-text-sm: 0.875rem;
+  --ds-text-base: 1rem;
+  --ds-text-lg: 1.125rem;
+  --ds-text-xl: 1.25rem;
+  --ds-text-2xl: 1.5rem;
+
+  --ds-weight-normal: 400;
+  --ds-weight-medium: 500;
+  --ds-weight-semibold: 600;
+  --ds-weight-bold: 700;
+  --ds-weight-black: 900;
+
+  /* ---- Elevation ---- */
+  --ds-shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --ds-shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.08), 0 1px 2px -1px rgba(15, 23, 42, 0.06);
+  --ds-shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.1), 0 2px 4px -2px rgba(15, 23, 42, 0.08);
+  --ds-shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.12), 0 4px 6px -4px rgba(15, 23, 42, 0.08);
+  --ds-shadow-panel: -6px 0 30px rgba(15, 23, 42, 0.18);
+
+  /* ========================================================================
+     THEME-INDEPENDENT FAMILIES
+     These deliberately do NOT flip with data-ds-theme. They exist because
+     Tailwind v3 cannot apply opacity modifiers (bg-accent/30) to a plain
+     var() color, and because some surfaces (app chrome, hero cards) must
+     stay dark in both themes.
+     ====================================================================== */
+
+  /* Always-dark surfaces: app header, hero / feature cards */
+  --ds-bg-on-dark: var(--ds-neutral-900);
+  --ds-bg-on-dark-muted: var(--ds-neutral-800);
+  --ds-bg-on-dark-track: var(--ds-neutral-700);
+  --ds-fg-on-dark: var(--ds-neutral-0);
+  --ds-fg-on-dark-muted: var(--ds-neutral-400);
+  --ds-fg-on-dark-subtle: var(--ds-neutral-500);
+  --ds-border-on-dark: var(--ds-neutral-700);
+  --ds-accent-on-dark: var(--ds-brand-400);
+  --ds-accent-on-dark-hover: var(--ds-brand-300);
+  --ds-accent-on-dark-surface: var(--ds-brand-950);
+  --ds-accent-on-dark-fg: var(--ds-brand-300);
+  --ds-accent-on-dark-border: var(--ds-brand-800);
+  --ds-success-on-dark: var(--ds-success-400);
+  --ds-info-on-dark: var(--ds-info-400);
+  --ds-accent-alt: #2dd4bf;
+
+  /* Translucent overlays that replace what would be opacity modifiers */
+  --ds-overlay-accent: rgba(59, 130, 246, 0.6);
+  --ds-overlay-inset: rgba(15, 23, 42, 0.05);
+  --ds-overlay-track: rgba(51, 65, 85, 0.6);
+
+  /* ========================================================================
+     SEMANTIC LAYER -- LIGHT THEME (default)
+     ====================================================================== */
+  --ds-bg-canvas: var(--ds-neutral-50);
+  --ds-bg-surface: var(--ds-neutral-0);
+  --ds-bg-subtle: var(--ds-neutral-100);
+  --ds-bg-muted: var(--ds-neutral-200);
+  --ds-bg-inverse: var(--ds-neutral-900);
+  --ds-bg-inverse-subtle: var(--ds-neutral-800);
+
+  --ds-fg-default: var(--ds-neutral-800);
+  --ds-fg-strong: var(--ds-neutral-900);
+  --ds-fg-muted: var(--ds-neutral-500);
+  --ds-fg-subtle: var(--ds-neutral-400);
+  --ds-fg-on-accent: var(--ds-neutral-0);
+  --ds-fg-inverse: var(--ds-neutral-100);
+
+  --ds-border-default: var(--ds-neutral-200);
+  --ds-border-subtle: var(--ds-neutral-100);
+  --ds-border-strong: var(--ds-neutral-300);
+  --ds-border-inverse: var(--ds-neutral-700);
+
+  --ds-accent: var(--ds-brand-600);
+  --ds-accent-hover: var(--ds-brand-700);
+  --ds-accent-active: var(--ds-brand-800);
+  --ds-accent-subtle: var(--ds-brand-50);
+  --ds-accent-border: var(--ds-brand-200);
+  --ds-accent-fg: var(--ds-brand-600);
+  --ds-accent-on-subtle: var(--ds-brand-700);
+
+  --ds-success: var(--ds-success-600);
+  --ds-success-hover: var(--ds-success-700);
+  --ds-success-subtle: var(--ds-success-50);
+  --ds-success-border: var(--ds-success-200);
+  --ds-success-fg: var(--ds-success-700);
+  --ds-success-on-subtle: var(--ds-success-800);
+
+  --ds-danger: var(--ds-danger-600);
+  --ds-danger-hover: var(--ds-danger-700);
+  --ds-danger-subtle: var(--ds-danger-50);
+  --ds-danger-border: var(--ds-danger-200);
+  --ds-danger-fg: var(--ds-danger-700);
+  --ds-danger-on-subtle: var(--ds-danger-800);
+
+  --ds-warning: var(--ds-warning-500);
+  --ds-warning-hover: var(--ds-warning-600);
+  --ds-warning-subtle: var(--ds-warning-50);
+  --ds-warning-border: var(--ds-warning-200);
+  --ds-warning-fg: var(--ds-warning-700);
+  --ds-warning-on-subtle: var(--ds-warning-800);
+
+  --ds-info: var(--ds-info-600);
+  --ds-info-hover: var(--ds-info-700);
+  --ds-info-subtle: var(--ds-info-50);
+  --ds-info-border: var(--ds-info-200);
+  --ds-info-fg: var(--ds-info-700);
+  --ds-info-on-subtle: var(--ds-info-800);
+
+  --ds-focus-ring-color: rgba(37, 99, 235, 0.55);
 }
 
+/* ---- Dark theme: flip semantic aliases only, primitives stay constant ---- */
+:host([data-ds-theme='dark']) {
+  --ds-bg-canvas: var(--ds-neutral-950);
+  --ds-bg-surface: var(--ds-neutral-900);
+  --ds-bg-subtle: var(--ds-neutral-800);
+  --ds-bg-muted: var(--ds-neutral-700);
+  --ds-bg-inverse: var(--ds-neutral-0);
+  --ds-bg-inverse-subtle: var(--ds-neutral-100);
+
+  --ds-fg-default: var(--ds-neutral-100);
+  --ds-fg-strong: var(--ds-neutral-0);
+  --ds-fg-muted: var(--ds-neutral-400);
+  --ds-fg-subtle: var(--ds-neutral-500);
+  --ds-fg-on-accent: var(--ds-neutral-0);
+  --ds-fg-inverse: var(--ds-neutral-900);
+
+  --ds-border-default: var(--ds-neutral-700);
+  --ds-border-subtle: var(--ds-neutral-800);
+  --ds-border-strong: var(--ds-neutral-600);
+  --ds-border-inverse: var(--ds-neutral-300);
+
+  --ds-accent: var(--ds-brand-500);
+  --ds-accent-hover: var(--ds-brand-400);
+  --ds-accent-active: var(--ds-brand-300);
+  --ds-accent-subtle: var(--ds-brand-950);
+  --ds-accent-border: var(--ds-brand-800);
+  --ds-accent-fg: var(--ds-brand-400);
+  --ds-accent-on-subtle: var(--ds-brand-300);
+
+  --ds-success: var(--ds-success-500);
+  --ds-success-hover: var(--ds-success-400);
+  --ds-success-subtle: rgba(6, 95, 70, 0.28);
+  --ds-success-border: var(--ds-success-800);
+  --ds-success-fg: var(--ds-success-400);
+  --ds-success-on-subtle: var(--ds-success-200);
+
+  --ds-danger: var(--ds-danger-500);
+  --ds-danger-hover: var(--ds-danger-400);
+  --ds-danger-subtle: rgba(153, 27, 27, 0.28);
+  --ds-danger-border: var(--ds-danger-800);
+  --ds-danger-fg: var(--ds-danger-400);
+  --ds-danger-on-subtle: var(--ds-danger-200);
+
+  --ds-warning: var(--ds-warning-500);
+  --ds-warning-hover: var(--ds-warning-400);
+  --ds-warning-subtle: rgba(146, 64, 14, 0.28);
+  --ds-warning-border: var(--ds-warning-800);
+  --ds-warning-fg: var(--ds-warning-400);
+  --ds-warning-on-subtle: var(--ds-warning-200);
+
+  --ds-info: var(--ds-info-500);
+  --ds-info-hover: var(--ds-info-400);
+  --ds-info-subtle: rgba(14, 116, 144, 0.28);
+  --ds-info-border: var(--ds-info-800);
+  --ds-info-fg: var(--ds-info-400);
+  --ds-info-on-subtle: var(--ds-info-200);
+
+  --ds-shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --ds-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.5), 0 1px 2px -1px rgba(0, 0, 0, 0.4);
+  --ds-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.55), 0 2px 4px -2px rgba(0, 0, 0, 0.45);
+  --ds-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
+  --ds-shadow-panel: -6px 0 30px rgba(0, 0, 0, 0.6);
+
+  --ds-focus-ring-color: rgba(96, 165, 250, 0.65);
+}
+
+/* Base host styles.
+   No `background` here on purpose: the host is a fixed, full-viewport
+   element, so any background would paint over the inspected page. Each
+   surface in the panel paints its own background. */
+:host {
+  font-family: var(--ds-font-sans);
+  color: var(--ds-fg-default);
+}
+
+/* Scrollbar */
 .ds-scrollbar::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 .ds-scrollbar::-webkit-scrollbar-track {
-  background: rgba(241, 245, 249, 0.5);
+  background: var(--ds-bg-subtle);
 }
 
 .ds-scrollbar::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
+  background: var(--ds-border-strong);
+  border-radius: var(--ds-radius-full);
 }
 
 .ds-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--ds-fg-subtle);
+}
+
+/* ============================================================================
+   COMPONENT LAYER
+   Behaviour that cannot be expressed as a single utility. Uses outline (not
+   box-shadow) for focus so it never clobbers an element's elevation token.
+   ========================================================================== */
+
+.ds-focusable:focus-visible {
+  outline: 2px solid var(--ds-focus-ring-color);
+  outline-offset: 2px;
+}
+
+.ds-focusable-inset:focus-within {
+  outline: 2px solid var(--ds-focus-ring-color);
+  outline-offset: -1px;
 }

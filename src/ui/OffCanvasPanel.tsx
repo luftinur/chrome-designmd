@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, LayoutDashboard, Palette, Type, Maximize, Layers, FileText } from 'lucide-react';
+import { X, LayoutDashboard, Palette, Type, Maximize, Layers, FileText, Component, Sun, Moon } from 'lucide-react';
 import { DesignSystemModel, AnalysisStatus } from '../core/types';
 import { scanVisibleElements } from '../content/dom-scanner';
 import { scanStyles } from '../content/style-scanner';
@@ -14,6 +14,17 @@ import { Dashboard } from './Dashboard';
 import { ColorView, TypographyView, SpacingView, CSSVariablesView } from './TokenViews';
 import { ComponentView } from './ComponentView';
 import { Editor } from './Editor';
+import { KitView } from './KitView';
+import { applyTheme, persistTheme, resolveInitialTheme, toggleTheme, type ThemeMode } from './theme';
+import { cn, Badge } from './primitives';
+
+const MIN_WIDTH = 360;
+const MAX_WIDTH = 1280;
+
+const clampWidth = (px: number): number => Math.min(Math.max(px, MIN_WIDTH), MAX_WIDTH);
+
+/** Panel opens at half the viewport so the page stays visible for comparison. */
+const defaultWidth = (): number => clampWidth(Math.round(window.innerWidth / 2));
 
 interface OffCanvasPanelProps {
   isOpen: boolean;
@@ -21,20 +32,45 @@ interface OffCanvasPanelProps {
 }
 
 export const OffCanvasPanel: React.FC<OffCanvasPanelProps> = ({ isOpen, onClose }) => {
-  const [width, setWidth] = useState(480);
+  const [width, setWidth] = useState(defaultWidth);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [status, setStatus] = useState<AnalysisStatus>('idle');
   const [crawlProgress, setCrawlProgress] = useState<string | null>(null);
   const [model, setModel] = useState<DesignSystemModel | null>(null);
   const [markdown, setMarkdown] = useState('');
+  const [theme, setTheme] = useState<ThemeMode>('light');
   const isDragging = useRef(false);
+  const hasCustomWidth = useRef(false);
+
+  // Theme lives on the shadow host so :host([data-ds-theme]) overrides apply
+  // to the whole subtree. Applied after mount, when the host exists. Reading
+  // the stored preference is async, so ignore the result if we unmount first.
+  useEffect(() => {
+    let cancelled = false;
+    void resolveInitialTheme().then((initial) => {
+      if (cancelled) return;
+      setTheme(initial);
+      applyTheme(initial);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleToggleTheme = () => {
+    const next = toggleTheme(theme);
+    setTheme(next);
+    applyTheme(next);
+    void persistTheme(next);
+  };
 
   // Resize handler
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!isDragging.current) return;
       const newWidth = window.innerWidth - e.clientX;
-      if (newWidth >= 360 && newWidth <= 900) {
+      if (newWidth >= MIN_WIDTH && newWidth <= MAX_WIDTH) {
+        hasCustomWidth.current = true;
         setWidth(newWidth);
       }
     };
@@ -44,11 +80,21 @@ export const OffCanvasPanel: React.FC<OffCanvasPanelProps> = ({ isOpen, onClose 
       document.body.style.userSelect = 'auto';
     };
 
+    // Track viewport changes so the panel keeps its 50% default on window
+    // resize or browser zoom. Once the user drags the edge we stop re-fitting
+    // and only clamp, so their chosen width survives a resize.
+    const handleResize = () => {
+      if (isDragging.current) return;
+      setWidth((current) => (hasCustomWidth.current ? clampWidth(current) : defaultWidth()));
+    };
+
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('resize', handleResize);
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('resize', handleResize);
     };
   }, []);
 
@@ -192,16 +238,15 @@ export const OffCanvasPanel: React.FC<OffCanvasPanelProps> = ({ isOpen, onClose 
         bottom: 0,
         height: '100vh',
         width: `${width}px`,
-        backgroundColor: '#ffffff',
-        boxShadow: '-6px 0 30px rgba(0, 0, 0, 0.18)',
+        maxWidth: '100vw',
         zIndex: 2147483647,
         display: 'flex',
         flexDirection: 'column',
-        color: '#1e293b',
-        borderLeft: '1px solid #e2e8f0',
-        pointerEvents: 'auto'
+        // The shadow host is pointer-events: none so the page underneath stays
+        // interactive; the panel opts back in here.
+        pointerEvents: 'auto',
       }}
-      className="ds-scrollbar font-sans"
+      className="ds-scrollbar font-sans bg-surface text-fg border-l border-line shadow-panel"
     >
       {/* Resizer Handle on Left Border */}
       <div
@@ -209,35 +254,46 @@ export const OffCanvasPanel: React.FC<OffCanvasPanelProps> = ({ isOpen, onClose 
           isDragging.current = true;
           document.body.style.userSelect = 'none';
         }}
-        className="absolute top-0 left-0 bottom-0 w-1.5 hover:w-2.5 hover:bg-blue-500/60 cursor-ew-resize transition-all z-10"
+        className="absolute top-0 left-0 bottom-0 w-1.5 hover:w-2.5 hover:bg-overlay-accent cursor-ew-resize transition-all z-10"
         title="Drag to resize panel"
       />
 
       {/* Header */}
-      <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
-        <div className="flex items-center space-x-2">
-          <div className="w-7 h-7 bg-blue-600 rounded-lg flex items-center justify-center font-bold text-xs">
+      <div className="px-4 py-3 bg-dark text-on-dark flex items-center justify-between flex-shrink-0">
+        <div className="flex items-center space-x-2 min-w-0">
+          <div className="w-7 h-7 bg-accent rounded-lg flex items-center justify-center font-bold text-xs text-fg-on-accent flex-shrink-0">
             DS
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-xs font-bold tracking-wide">Design System RE</h2>
-            <div className="text-[10px] text-slate-400 font-mono truncate max-w-[200px]">
+            <div className="text-2xs text-on-dark-muted font-mono truncate max-w-[200px]">
               {window.location.hostname}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-2 flex-shrink-0">
           {status === 'scanning' || status === 'analyzing' || status === 'generating' ? (
-            <div className="flex items-center space-x-1.5 text-xs text-blue-400 bg-blue-950 px-2.5 py-1 rounded-full border border-blue-800">
-              <div className="w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
-              <span className="capitalize">{status}...</span>
-            </div>
+            <Badge tone="accent" style_="subtle" size="sm" icon={
+              <span className="w-2.5 h-2.5 border-2 border-current border-t-transparent rounded-full animate-spin flex-shrink-0" />
+            }>
+              {status}
+            </Badge>
           ) : null}
 
           <button
+            onClick={handleToggleTheme}
+            title={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+            aria-label="Toggle theme"
+            className="p-1.5 text-on-dark-muted hover:text-on-dark hover:bg-dark-muted rounded-lg transition ds-focusable"
+          >
+            {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+          </button>
+
+          <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition cursor-pointer"
+            aria-label="Close panel"
+            className="p-1.5 text-on-dark-muted hover:text-on-dark hover:bg-dark-muted rounded-lg transition ds-focusable"
           >
             <X className="w-4 h-4" />
           </button>
@@ -245,31 +301,36 @@ export const OffCanvasPanel: React.FC<OffCanvasPanelProps> = ({ isOpen, onClose 
       </div>
 
       {/* Navigation Tabs */}
-      <div className="px-2 bg-slate-100 border-b border-slate-200 flex items-center space-x-1 overflow-x-auto ds-scrollbar flex-shrink-0 text-xs font-semibold">
+      <div className="px-2 bg-surface-subtle border-b border-line flex items-center space-x-1 overflow-x-auto ds-scrollbar flex-shrink-0 text-xs font-semibold">
         {[
           { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
+          { id: 'kit', label: 'Kit', icon: Component },
           { id: 'colors', label: 'Colors', icon: Palette, count: model?.summary.totalColors },
           { id: 'typography', label: 'Typography', icon: Type, count: model?.summary.totalTypography },
           { id: 'spacing', label: 'Spacing', icon: Maximize, count: model?.summary.totalSpacing },
-          { id: 'components', label: 'Components', icon: Layers, count: model?.summary.totalComponents },
+          { id: 'components', label: 'Patterns', icon: Layers, count: model?.summary.totalComponents },
           { id: 'cssVariables', label: 'CSS Vars', count: model?.cssVariables.length },
           { id: 'documentation', label: 'Docs (.md)', icon: FileText },
         ].map((tab) => {
           const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
           return (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-2.5 border-b-2 transition flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === tab.id
-                  ? 'border-blue-600 text-blue-600 font-bold bg-white'
-                  : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
-              }`}
+              role="tab"
+              aria-selected={isActive}
+              className={cn(
+                'px-3 py-2.5 border-b-2 transition flex items-center space-x-1.5 whitespace-nowrap ds-focusable',
+                isActive
+                  ? 'border-accent text-accent font-bold bg-surface'
+                  : 'border-transparent text-fg-muted hover:text-fg hover:bg-surface-muted'
+              )}
             >
               {Icon && <Icon className="w-3.5 h-3.5" />}
               <span>{tab.label}</span>
               {tab.count !== undefined && tab.count > 0 && (
-                <span className="text-[10px] px-1.5 py-0.2 bg-slate-200 rounded-full text-slate-700">
+                <span className="text-2xs px-1.5 py-0.5 bg-surface-muted rounded-full text-fg-muted">
                   {tab.count}
                 </span>
               )}
@@ -279,7 +340,7 @@ export const OffCanvasPanel: React.FC<OffCanvasPanelProps> = ({ isOpen, onClose 
       </div>
 
       {/* Main Panel Body */}
-      <div className="flex-1 overflow-hidden relative bg-white">
+      <div className="flex-1 overflow-hidden relative bg-canvas">
         {activeTab === 'dashboard' && (
           <Dashboard
             model={model}
@@ -290,6 +351,8 @@ export const OffCanvasPanel: React.FC<OffCanvasPanelProps> = ({ isOpen, onClose 
             onSelectTab={setActiveTab}
           />
         )}
+
+        {activeTab === 'kit' && <KitView />}
 
         {activeTab === 'colors' && <ColorView colors={model?.colors || []} />}
         {activeTab === 'typography' && <TypographyView typography={model?.typography || []} />}

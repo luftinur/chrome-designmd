@@ -21,6 +21,8 @@ function initShadowContainer() {
     shadowHost.style.right = '0';
     shadowHost.style.bottom = '0';
     shadowHost.style.left = '0';
+    // Never receive pointer events: this element spans the whole viewport, so
+    // letting it capture input would make the inspected page unclickable.
     shadowHost.style.pointerEvents = 'none';
     shadowHost.style.display = 'none';
 
@@ -57,8 +59,10 @@ function renderApp(open: boolean) {
   console.log('[Design System RE] Rendering App with open =', open);
 
   if (shadowHost) {
+    // Only `display` toggles. The host stays pointer-events: none so the
+    // inspected page keeps receiving clicks and hovers; the panel opts back
+    // in with pointerEvents: auto on its own root.
     shadowHost.style.display = open ? 'block' : 'none';
-    shadowHost.style.pointerEvents = open ? 'auto' : 'none';
   }
 
   if (reactRoot) {
